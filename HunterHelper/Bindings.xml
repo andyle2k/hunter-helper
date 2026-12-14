@@ -1,0 +1,34 @@
+<Bindings>
+	<Binding name="CLICK HunterHelperFixButton:LeftButton" header="HUNTERHELPER" category="ADDONS">
+	</Binding>
+	<Binding name="CLICK HunterHelperAuraButton:LeftButton" category="ADDONS">
+	</Binding>
+	<Binding name="CLICK HunterHelperHawkButton:LeftButton" category="ADDONS">
+	</Binding>
+	<Binding name="CLICK HunterHelperTrackButton:LeftButton" category="ADDONS">
+	</Binding>
+	<Binding name="CLICK HunterHelperCustomButton1:LeftButton" category="ADDONS">
+	</Binding>
+	<Binding name="CLICK HunterHelperCustomButton2:LeftButton" category="ADDONS">
+	</Binding>
+	<Binding name="CLICK HunterHelperCustomButton3:LeftButton" category="ADDONS">
+	</Binding>
+	<Binding name="CLICK HunterHelperCustomButton4:LeftButton" category="ADDONS">
+	</Binding>
+	<Binding name="CLICK HunterHelperCustomButton5:LeftButton" category="ADDONS">
+	</Binding>
+	<Binding name="CLICK HunterHelperCustomButton6:LeftButton" category="ADDONS">
+	</Binding>
+	<Binding name="CLICK HunterHelperCustomButton7:LeftButton" category="ADDONS">
+	</Binding>
+	<Binding name="CLICK HunterHelperCustomButton8:LeftButton" category="ADDONS">
+	</Binding>
+	<Binding name="CLICK HunterHelperCustomButton9:LeftButton" category="ADDONS">
+	</Binding>
+	<Binding name="CLICK HunterHelperCustomButton10:LeftButton" category="ADDONS">
+	</Binding>
+	<Binding name="CLICK HunterHelperCustomButton11:LeftButton" category="ADDONS">
+	</Binding>
+	<Binding name="CLICK HunterHelperCustomButton12:LeftButton" category="ADDONS">
+	</Binding>
+</Bindings>

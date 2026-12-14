@@ -1,0 +1,7 @@
+## Interface: 16001
+## Title: Hunter Helper Dump (debug)
+## Notes: Dev tool: dumps spellbook, talents, tracking and aura API results to SavedVariables. /hhdump
+## Version: 0.1.0
+## SavedVariables: HunterHelperDumpDB
+
+HunterHelperDump.lua
