@@ -877,6 +877,10 @@ ns.SetElementScale = SetElementScale
 ns.RefreshKnowledge = function() RefreshKnowledge(); Evaluate() end
 
 ns.IsLocked, ns.AnyUnlocked = IsLocked, AnyUnlocked
+-- for ImportExport.lua
+ns.DEFAULTS = DEFAULTS
+ns.IsElement = function(key) return elements[key] ~= nil end
+ns.MIN_SCALE, ns.MAX_SCALE = MIN_SCALE, MAX_SCALE
 
 -- Lock or unlock everything (clears single-element unlocks).
 function ns.SetLocked(locked)
@@ -1085,6 +1089,8 @@ local function Help()
     Print("/hh trackbar - toggle the tracking bar    /hh aspectbar - toggle the aspects bar")
     Print("/hh custom - toggle your custom action bar    /hh grid <rows> <cols> - its size")
     Print("/hh quests - hide/show the objective tracker    /hh quests collapse - start it collapsed")
+    Print("/hh export - share your layout (positions, sizes)    /hh export all - every setting")
+    Print("/hh import - paste a string from /hh export")
     Print("/hh keytest - check the tribute drink key and its modifier bindings (in Dire Maul)")
     Print("Right-click the minimap button to lock/unlock single elements.")
 end
@@ -1154,6 +1160,16 @@ SlashCmdList.HUNTERHELPER = function(msg)
             Print("Objective tracker hidden: " .. OnOff(db.quests.hide)
                 .. ((db.quests.hide and InCombatLockdown()) and " (fully hidden when combat ends)" or ""))
         end
+        return
+    end
+    if cmd == "export" and ns.ShowImportExport then
+        if InCombatLockdown() then Print("Can't export in combat.") return end
+        ns.ShowImportExport(arg == "all" and "all" or "layout")
+        return
+    end
+    if cmd == "import" and ns.ShowImportExport then
+        if InCombatLockdown() then Print("Can't import in combat.") return end
+        ns.ShowImportExport("import")
         return
     end
     if cmd == "minimap" then

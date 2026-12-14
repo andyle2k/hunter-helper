@@ -493,6 +493,15 @@ function ns.CreateOptions(isHunter)
         Button("Show sample alert", RIGHT, y, 220, function() SlashCmdList.HUNTERHELPER("test") end)
         y = y - 38
 
+        Header("Import / export", RIGHT, y); y = y - 22
+        Note("Copy your layout (positions and sizes) or every setting as text, to keep as a "
+            .. "backup or load on another character. /hh export, /hh import.", RIGHT, y, 290); y = y - 34
+        Button("Export layout", RIGHT, y, 108, function() ns.ShowImportExport("layout") end)
+        Button("Export all", RIGHT + 112, y, 108, function() ns.ShowImportExport("all") end)
+        y = y - 26
+        Button("Import...", RIGHT, y, 220, function() ns.ShowImportExport("import") end)
+        y = y - 38
+
         Note("Dire Maul tribute assist and marker bar: see the \"Dire Maul tribute\" "
             .. "page under Hunter Helper.", RIGHT, y, 290); y = y - 30
         contentBottom = math.min(contentBottom, y)
@@ -571,6 +580,7 @@ local function ShowLockMenu(owner)
             end
             root:CreateDivider()
             root:CreateButton("Open settings", function() ns.OpenOptions() end)
+            root:CreateButton("Import / export...", function() ns.ShowImportExport("layout") end)
         end)
         return
     end
@@ -611,6 +621,9 @@ local function ShowLockMenu(owner)
         info = UIDropDownMenu_CreateInfo()
         info.text, info.notCheckable, info.func = "Open settings", true, function() ns.OpenOptions() end
         Add(info)
+        info = UIDropDownMenu_CreateInfo()
+        info.text, info.notCheckable, info.func = "Import / export...", true, function() ns.ShowImportExport("layout") end
+        Add(info)
     end, "MENU")
     ToggleDropDownMenu(1, nil, fallbackMenu, "cursor", 0, 0)
 end
@@ -629,6 +642,10 @@ local function UpdateMinimapDrag(self)
     local atan2 = math.atan2 or math.atan
     ns.DB().minimap.angle = math.deg(atan2(cy / s - my, cx / s - mx)) % 360
     PlaceMinimapButton()
+end
+
+function ns.PlaceMinimapButton()
+    if mmBtn then PlaceMinimapButton() end
 end
 
 function ns.CreateMinimapButton()
