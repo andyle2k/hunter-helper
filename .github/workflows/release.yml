@@ -1,0 +1,50 @@
+name: Release
+
+# Push a tag like v1.4.0 to build HunterHelper-v1.4.0.zip and publish a GitHub release.
+# The tag must match "## Version:" in HunterHelper/HunterHelper.toc.
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check tag matches .toc version
+        run: |
+          toc_version=$(grep -m1 '^## Version:' HunterHelper/HunterHelper.toc | sed 's/^## Version:[[:space:]]*//' | tr -d '\r')
+          tag_version="${GITHUB_REF_NAME#v}"
+          echo "toc: $toc_version  tag: $tag_version"
+          if [ "$toc_version" != "$tag_version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match .toc version $toc_version"
+            exit 1
+          fi
+
+      - name: Build zip
+        run: |
+          zip -r "HunterHelper-${GITHUB_REF_NAME}.zip" HunterHelper -x '*.DS_Store' '*Thumbs.db'
+          unzip -l "HunterHelper-${GITHUB_REF_NAME}.zip"
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes.md <<'EOF'
+          ## Install
+          1. Download **HunterHelper-${{ github.ref_name }}.zip** below.
+          2. Extract it into `World of Warcraft\_forever_\Interface\AddOns\` so you end up with `AddOns\HunterHelper\HunterHelper.toc`.
+             (If you already have an older HunterHelper folder there, delete it first.)
+          3. Fully restart the game (a `/reload` won't pick up a newly installed addon), then type `/hh` to open the options.
+
+          EOF
+          gh release create "$GITHUB_REF_NAME" "HunterHelper-${GITHUB_REF_NAME}.zip" \
+            --title "Hunter Helper ${GITHUB_REF_NAME}" \
+            --notes-file notes.md \
+            --generate-notes
