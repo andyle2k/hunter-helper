@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Hunter Helper
 ## Notes: Hunter reminders: Trueshot Aura, Aspect of the Hawk, tracking the creature type you fight (Improved Tracking), and an ammo counter. One-key fix buttons. Raid consumables bar, custom action bar. Dire Maul tribute assist with raid-marker bar and run timer / log. /hh
-## Version: 1.5.0
+## Version: 1.6.0
 ## SavedVariablesPerCharacter: HunterHelperDB
 ## Category: Combat
 ## IconTexture: Interface\Icons\Ability_TrueShot
