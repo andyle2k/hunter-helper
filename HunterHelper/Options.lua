@@ -344,7 +344,7 @@ local function CreateTributeOptions(parentCategory)
     Header("Big FD / combat indicators", RIGHT, y); y = y - 22
     Check("Show them in Dire Maul (solo)", RIGHT, y,
         function() return db().tribute.hud end, function(v) db().tribute.hud = v end,
-        "A big Feign Death icon (cooldown spiral + seconds left) and an IN COMBAT / OUT OF "
+        "Your active aspect and tracking, a big Feign Death icon (cooldown spiral + seconds left) and an IN COMBAT / OUT OF "
         .. "COMBAT badge just below your character, anywhere in Dire Maul as a solo hunter. "
         .. "Move / resize it with Unlock on the main page (or /hh unlock)."); y = y - 26
     Slider("Indicator size", RIGHT, y, 0.5, 2.5, 0.05, function() return db().scale.tributeHud or 1 end,
@@ -561,71 +561,106 @@ local function ToggleElement(key)
     ns.SetElementLocked(key, not ns.IsLocked(key))
 end
 
-local fallbackMenu
+-- Lock / unlock popup: our own frame, NOT Blizzard's Menu (MenuUtil) or UIDropDownMenu.
+-- Opening those from addon code taints their shared frames, and Blizzard's later menus
+-- then error on secret values: the target frame's right-click menu (Set Focus) broke with
+-- "numeric conversion on a secret number value (execution tainted by 'HunterHelper')".
+local ROW_H, MENU_W = 18, 210
+local lockMenu, menuRows = nil, {}
+
+local function CloseLockMenu() if lockMenu then lockMenu:Hide() end end
+
+local function MenuRow(i)
+    local r = menuRows[i]
+    if r then return r end
+    r = CreateFrame("Button", nil, lockMenu)
+    r:SetHeight(ROW_H)
+    r:SetPoint("TOPLEFT", 8, -8 - (i - 1) * ROW_H)
+    r:SetPoint("RIGHT", -8, 0)
+    r.hl = r:CreateTexture(nil, "HIGHLIGHT")
+    r.hl:SetAllPoints() r.hl:SetColorTexture(1, 1, 1, 0.12)
+    r.check = r:CreateTexture(nil, "ARTWORK")
+    r.check:SetSize(14, 14) r.check:SetPoint("LEFT", 2, 0)
+    r.check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+    r.box = r:CreateTexture(nil, "BACKGROUND")
+    r.box:SetSize(12, 12) r.box:SetPoint("CENTER", r.check)
+    r.box:SetColorTexture(0, 0, 0, 0.6)
+    r.text = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    r.text:SetJustifyH("LEFT")
+    r.line = r:CreateTexture(nil, "ARTWORK")
+    r.line:SetHeight(1) r.line:SetPoint("LEFT", 2, 0) r.line:SetPoint("RIGHT", -2, 0)
+    r.line:SetColorTexture(1, 1, 1, 0.2)
+    r:SetScript("OnClick", function(self)
+        if not self.func then return end
+        self.func()
+        if self.keepOpen then ns.ShowLockMenuRefresh() else CloseLockMenu() end
+    end)
+    menuRows[i] = r
+    return r
+end
+
+local function LockMenuItems()
+    local items = { { kind = "title", text = "Hunter Helper" } }
+    local function Add(t) items[#items + 1] = t end
+    if ns.DB().locked ~= false then Add({ text = "Unlock all", func = function() LockAll(false) end }) end
+    if ns.AnyUnlocked() then Add({ text = "Lock all", func = function() LockAll(true) end }) end
+    Add({ kind = "divider" })
+    Add({ kind = "title", text = "Unlocked (move / resize)" })
+    for _, e in ipairs(LOCK_ELEMENTS) do
+        Add({ kind = "check", text = ElementLabel(e), checked = not ns.IsLocked(e.key), keepOpen = true,
+              func = function() ToggleElement(e.key) end })
+    end
+    Add({ kind = "divider" })
+    Add({ text = "Open settings", func = function() ns.OpenOptions() end })
+    Add({ text = "Import / export...", func = function() ns.ShowImportExport("layout") end })
+    return items
+end
+
+local function PaintLockMenu()
+    local items = LockMenuItems()
+    for i, it in ipairs(items) do
+        local r = MenuRow(i)
+        r.func, r.keepOpen = it.func, it.keepOpen
+        r:EnableMouse(it.func ~= nil)
+        r.hl:SetShown(it.func ~= nil)
+        r.line:SetShown(it.kind == "divider")
+        r.box:SetShown(it.kind == "check")
+        r.check:SetShown(it.kind == "check" and it.checked)
+        r.text:ClearAllPoints()
+        r.text:SetPoint("LEFT", it.kind == "check" and 20 or 4, 0)
+        r.text:SetText(it.text or "")
+        if it.kind == "title" then r.text:SetTextColor(1, 0.82, 0) else r.text:SetTextColor(1, 1, 1) end
+        r:Show()
+    end
+    for i = #items + 1, #menuRows do menuRows[i]:Hide() end
+    lockMenu:SetSize(MENU_W, #items * ROW_H + 16)
+end
+function ns.ShowLockMenuRefresh() if lockMenu and lockMenu:IsShown() then PaintLockMenu() end end
+
 local function ShowLockMenu(owner)
-    local d = ns.DB()
-    local allUnlocked = d.locked == false
-    local anyUnlocked = ns.AnyUnlocked()
-    if MenuUtil and MenuUtil.CreateContextMenu then
-        MenuUtil.CreateContextMenu(owner, function(_, root)
-            root:CreateTitle("Hunter Helper")
-            if not allUnlocked then root:CreateButton("Unlock all", function() LockAll(false) end) end
-            if anyUnlocked then root:CreateButton("Lock all", function() LockAll(true) end) end
-            root:CreateDivider()
-            root:CreateTitle("Unlocked (move / resize)")
-            for _, e in ipairs(LOCK_ELEMENTS) do
-                root:CreateCheckbox(ElementLabel(e),
-                    function() return not ns.IsLocked(e.key) end,
-                    function() ToggleElement(e.key) end)
-            end
-            root:CreateDivider()
-            root:CreateButton("Open settings", function() ns.OpenOptions() end)
-            root:CreateButton("Import / export...", function() ns.ShowImportExport("layout") end)
+    if not lockMenu then
+        lockMenu = CreateFrame("Frame", "HunterHelperLockMenu", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+        lockMenu:SetFrameStrata("DIALOG")
+        lockMenu:SetClampedToScreen(true)
+        lockMenu:EnableMouse(true)
+        if lockMenu.SetBackdrop then
+            lockMenu:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+            lockMenu:SetBackdropColor(0.05, 0.05, 0.05, 0.95)
+            lockMenu:SetBackdropBorderColor(0.6, 0.6, 0.6, 0.9)
+        end
+        -- click anywhere else closes it
+        lockMenu:SetScript("OnEvent", function(self)
+            if self:IsShown() and not self:IsMouseOver() and not (owner and owner:IsMouseOver()) then self:Hide() end
         end)
-        return
+        lockMenu:SetScript("OnShow", function(self) pcall(self.RegisterEvent, self, "GLOBAL_MOUSE_DOWN") end)
+        lockMenu:SetScript("OnHide", function(self) self:UnregisterAllEvents() end)
+        lockMenu:Hide()
     end
-    -- older menu API
-    if not (UIDropDownMenu_Initialize and ToggleDropDownMenu) then
-        LockAll(not anyUnlocked)
-        return
-    end
-    if not fallbackMenu then
-        fallbackMenu = CreateFrame("Frame", "HunterHelperLockMenu", UIParent, "UIDropDownMenuTemplate")
-    end
-    UIDropDownMenu_Initialize(fallbackMenu, function()
-        local function Add(info) UIDropDownMenu_AddButton(info) end
-        local info = UIDropDownMenu_CreateInfo()
-        info.text, info.isTitle, info.notCheckable = "Hunter Helper", true, true
-        Add(info)
-        if not (ns.DB().locked == false) then
-            info = UIDropDownMenu_CreateInfo()
-            info.text, info.notCheckable, info.func = "Unlock all", true, function() LockAll(false) end
-            Add(info)
-        end
-        if ns.AnyUnlocked() then
-            info = UIDropDownMenu_CreateInfo()
-            info.text, info.notCheckable, info.func = "Lock all", true, function() LockAll(true) end
-            Add(info)
-        end
-        info = UIDropDownMenu_CreateInfo()
-        info.text, info.isTitle, info.notCheckable = "Unlocked (move / resize)", true, true
-        Add(info)
-        for _, e in ipairs(LOCK_ELEMENTS) do
-            info = UIDropDownMenu_CreateInfo()
-            info.text = ElementLabel(e)
-            info.isNotRadio, info.keepShownOnClick = true, true
-            info.checked = function() return not ns.IsLocked(e.key) end
-            info.func = function() ToggleElement(e.key) end
-            Add(info)
-        end
-        info = UIDropDownMenu_CreateInfo()
-        info.text, info.notCheckable, info.func = "Open settings", true, function() ns.OpenOptions() end
-        Add(info)
-        info = UIDropDownMenu_CreateInfo()
-        info.text, info.notCheckable, info.func = "Import / export...", true, function() ns.ShowImportExport("layout") end
-        Add(info)
-    end, "MENU")
-    ToggleDropDownMenu(1, nil, fallbackMenu, "cursor", 0, 0)
+    if lockMenu:IsShown() then lockMenu:Hide() return end
+    PaintLockMenu()
+    lockMenu:ClearAllPoints()
+    lockMenu:SetPoint("TOPRIGHT", owner, "BOTTOMLEFT", 0, 0)
+    lockMenu:Show()
 end
 
 local function PlaceMinimapButton()
@@ -682,7 +717,7 @@ function ns.CreateMinimapButton()
             GameTooltip:Hide()
             ShowLockMenu(mmBtn)
         elseif panel and panel:IsVisible() and SettingsPanel and SettingsPanel:IsShown() then
-            HideUIPanel(SettingsPanel)
+            ns.CloseOptions()
         else
             ns.OpenOptions()
         end
@@ -708,9 +743,45 @@ function ns.UpdateMinimapButton()
     mmBtn:SetShown(ns.DB().minimap.show)
 end
 
+-- Blizzard's settings window reopens the game menu whenever it's closed with its X or
+-- Escape (SettingsPanel:Close -> TransitionBackOpeningPanel -> ToggleGameMenu), even when
+-- it wasn't opened from there. When WE opened it (minimap / slash), hide the game menu
+-- it pops up on close. Opened from the game menu yourself: left alone.
+local openedByUs, closeHooked = false, false
+local function OnSettingsHidden()
+    if not openedByUs then return end
+    openedByUs = false
+    C_Timer.After(0, function()   -- the game menu is toggled right after the hide
+        if GameMenuFrame and GameMenuFrame:IsShown() and not InCombatLockdown() then
+            HideUIPanel(GameMenuFrame)
+        end
+    end)
+end
+local function HookSettingsClose()
+    if closeHooked or not SettingsPanel then return end
+    closeHooked = true
+    if EventRegistry and EventRegistry.RegisterCallback then
+        EventRegistry:RegisterCallback("SettingsPanel.OnHide", OnSettingsHidden, ns)
+    else
+        SettingsPanel:HookScript("OnHide", OnSettingsHidden)
+    end
+end
+
+function ns.CloseOptions()
+    if SettingsPanel and SettingsPanel.Close then
+        openedByUs = false
+        SettingsPanel:Close(true)   -- true: don't go back to the game menu
+    elseif SettingsPanel then
+        HideUIPanel(SettingsPanel)
+    end
+end
+
 function ns.OpenOptions()
     if category and Settings and Settings.OpenToCategory then
+        local fromMenu = GameMenuFrame and GameMenuFrame:IsShown()
         Settings.OpenToCategory(category:GetID())
+        HookSettingsClose()
+        openedByUs = not fromMenu
         return true
     elseif panel and InterfaceOptionsFrame_OpenToCategory then
         InterfaceOptionsFrame_OpenToCategory(panel)

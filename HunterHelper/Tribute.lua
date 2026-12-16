@@ -391,12 +391,13 @@ end
 
 ---------------------------------------------------------------------------- big FD / combat HUD
 -- Two big indicators just below your character, so you don't have to watch the FD button
--- and your nameplate: [FD icon: cooldown spiral + seconds] [IN COMBAT / OUT OF COMBAT].
+-- and your nameplate: [active aspect] [tracking] [FD icon: cooldown spiral + seconds] [IN COMBAT / OUT OF COMBAT].
 -- Shown as a solo hunter anywhere in Dire Maul (the setup gate), not only at the King.
 -- Non-secure, so it updates in combat. Move / resize with /hh unlock (or the minimap menu).
 local HUD_H, BADGE_W = 60, 230
+local ICON_GAP, BADGE_GAP = 28, 18   -- room between icons for their labels
 local hud = CreateFrame("Frame", "HunterHelperTributeHUD", UIParent)
-hud:SetSize(HUD_H + 10 + BADGE_W, HUD_H)
+hud:SetSize(3 * HUD_H + 2 * ICON_GAP + BADGE_GAP + BADGE_W, HUD_H)
 hud:SetFrameStrata("HIGH")
 hud:Hide()
 ns.MakeElement("tributeHud", hud, function(f) f:SetPoint("CENTER", UIParent, "CENTER", 0, -100) end)
@@ -415,10 +416,62 @@ local function Flash(parent, r, g, b)
     return function() ag:Stop() glow:SetAlpha(0) ag:Play() end
 end
 
+-- A label under an icon, capped to the icon's slot (icon + gap) so it never runs into the
+-- next icon's label; anything longer is cut with "...".
+local function SlotLabel(parent, box)
+    local fs = parent:CreateFontString(nil, "OVERLAY")
+    fs:SetFont(STANDARD_TEXT_FONT, 11, "THICKOUTLINE")
+    fs:SetPoint("TOP", box, "BOTTOM", 0, -5)
+    fs:SetWidth(HUD_H + ICON_GAP - 4)
+    fs:SetWordWrap(false)
+    return fs
+end
+
+-- A status icon: border, icon, big centre text, label underneath.
+local function StatusIcon(anchor)
+    local box = CreateFrame("Frame", nil, hud)
+    box:SetSize(HUD_H, HUD_H)
+    if anchor then box:SetPoint("LEFT", anchor, "RIGHT", ICON_GAP, 0) else box:SetPoint("LEFT") end
+    local border = box:CreateTexture(nil, "BACKGROUND")
+    border:SetPoint("TOPLEFT", -3, 3) border:SetPoint("BOTTOMRIGHT", 3, -3)
+    local tex = box:CreateTexture(nil, "ARTWORK")
+    tex:SetAllPoints()
+    tex:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    local num = box:CreateFontString(nil, "OVERLAY")
+    num:SetFont(STANDARD_TEXT_FONT, 32, "THICKOUTLINE")
+    num:SetPoint("CENTER")
+    return { box = box, border = border, tex = tex, num = num, label = SlotLabel(box, box) }
+end
+
+-- Paint a status icon: icon = texture (on), false = none, nil = unknown.
+local function PaintStatus(s, icon, text, r, g, b, noneText)
+    if icon then
+        s.tex:SetTexture(icon) s.tex:SetVertexColor(1, 1, 1)
+        s.border:SetColorTexture(r, g, b, 0.95)
+        s.num:SetText("")
+        s.label:SetText(text) s.label:SetTextColor(r, g, b)
+    else
+        s.tex:SetColorTexture(0.12, 0.12, 0.12, 0.9)
+        if icon == false then
+            s.border:SetColorTexture(1, 0.15, 0.15, 0.95)
+            s.num:SetText("!") s.num:SetTextColor(1, 0.3, 0.3)
+            s.label:SetText(noneText) s.label:SetTextColor(1, 0.3, 0.3)
+        else
+            s.border:SetColorTexture(0.5, 0.5, 0.5, 0.9)
+            s.num:SetText("?") s.num:SetTextColor(1, 1, 1)
+            s.label:SetText("unknown") s.label:SetTextColor(0.7, 0.7, 0.7)
+        end
+    end
+end
+
+-- active aspect (Aspects.lua) and tracking (Tracking.lua)
+local asp = StatusIcon(nil)
+local trk = StatusIcon(asp.box)
+
 -- FD icon
 local fdBox = CreateFrame("Frame", nil, hud)
 fdBox:SetSize(HUD_H, HUD_H)
-fdBox:SetPoint("LEFT")
+fdBox:SetPoint("LEFT", trk.box, "RIGHT", ICON_GAP, 0)
 local fdBorder = fdBox:CreateTexture(nil, "BACKGROUND")
 fdBorder:SetPoint("TOPLEFT", -3, 3) fdBorder:SetPoint("BOTTOMRIGHT", 3, -3)
 local fdTex = fdBox:CreateTexture(nil, "ARTWORK")
@@ -436,15 +489,13 @@ fdTop:SetFrameLevel(fdSpiral:GetFrameLevel() + 2)
 local fdNum = fdTop:CreateFontString(nil, "OVERLAY")
 fdNum:SetFont(STANDARD_TEXT_FONT, 32, "THICKOUTLINE")
 fdNum:SetPoint("CENTER")
-local fdLabel = fdTop:CreateFontString(nil, "OVERLAY")
-fdLabel:SetFont(STANDARD_TEXT_FONT, 13, "THICKOUTLINE")
-fdLabel:SetPoint("TOP", fdBox, "BOTTOM", 0, -5)
+local fdLabel = SlotLabel(fdTop, fdBox)
 local FlashFD = Flash(fdTop, 0.3, 1, 0.3)
 
 -- combat badge
 local badge = CreateFrame("Frame", nil, hud)
 badge:SetSize(BADGE_W, HUD_H)
-badge:SetPoint("LEFT", fdBox, "RIGHT", 10, 0)
+badge:SetPoint("LEFT", fdBox, "RIGHT", BADGE_GAP, 0)
 local badgeBg = badge:CreateTexture(nil, "BACKGROUND")
 badgeBg:SetAllPoints()
 local badgeText = badge:CreateFontString(nil, "OVERLAY")
@@ -475,6 +526,18 @@ local function PaintHUD()
         return
     end
     hud:Show()
+
+    -- active aspect / tracking: spell = on, false = none, nil = unknown (hidden, nothing seen yet)
+    local a = ns.ActiveAspect and ns.ActiveAspect()
+    local aIcon = a and ns.SpellIcon(a)
+    if a and not aIcon then a = nil end
+    PaintStatus(asp, aIcon or a, a and (ns.SpellName(a) or ""):gsub("^Aspect of the ", ""):upper(),
+        1, 0.82, 0.1, "NO ASPECT")
+    local t, tIcon = nil, nil
+    if ns.ActiveTracking then t, tIcon = ns.ActiveTracking() end
+    if t and not tIcon then t = nil end
+    PaintStatus(trk, tIcon or t, t and (ns.SpellName(t) or ""):gsub("^Track ", ""):gsub("^Find ", ""):upper(),
+        0.35, 0.75, 1, "NO TRACKING")
 
     -- Feign Death
     local start, duration = FDCooldown()

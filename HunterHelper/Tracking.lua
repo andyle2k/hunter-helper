@@ -60,6 +60,44 @@ local function ReadActive(entries)
     return found, anyKnown
 end
 
+-- Active tracking for other displays (the Tribute HUD), independent of the bar being shown.
+-- From the minimap tracking list; when it can't tell, the last known one, kept current by
+-- your own tracking casts (and bar clicks whose spell ID was hidden).
+--   returns spellID, icon = tracking that; false = none; nil = unknown
+local trackMemory, trackIcon = nil, nil
+local IS_TRACK = {}
+for _, id in ipairs(SPELLS) do IS_TRACK[id] = true end
+function ns.ActiveTracking()
+    local num = Plain(Try(C_Minimap and C_Minimap.GetNumTrackingTypes)) or Plain(Try(GetNumTrackingTypes))
+    local getInfo = (C_Minimap and C_Minimap.GetTrackingInfo) or GetTrackingInfo
+    if type(num) == "number" and getInfo then
+        local readable, found, icon = false, false, nil
+        for i = 1, num do
+            local a, b, c, cat, _, f = Try(getInfo, i)
+            local sid, kind, active, tex
+            if type(a) == "table" then sid, kind, active, tex = a.spellID, a.type, a.active, a.texture
+            else sid, kind, active, tex = f, cat, c, b end
+            sid, kind, active, tex = Plain(sid), Plain(kind), Plain(active), Plain(tex)
+            if type(sid) == "number" and (kind == nil or kind == "spell") and active ~= nil then
+                readable = true
+                if active and not found then found, icon = sid, tex end
+            end
+        end
+        if readable then trackMemory, trackIcon = found, icon end
+    end
+    if trackMemory then return trackMemory, trackIcon or ns.SpellIcon(trackMemory) end
+    return trackMemory
+end
+local function SetTrack(sid) trackMemory, trackIcon = sid, nil end
+local trackEv = CreateFrame("Frame")
+pcall(trackEv.RegisterUnitEvent, trackEv, "UNIT_SPELLCAST_SUCCEEDED", "player")
+trackEv:SetScript("OnEvent", function(_, _, _, _, spellID)
+    spellID = Plain(spellID)
+    if type(spellID) ~= "number" then return end
+    local name = ns.SpellName(spellID)
+    if IS_TRACK[spellID] or (name and (name:find("^Track ") or name:find("^Find "))) then SetTrack(spellID) end
+end)
+
 ns.TrackingBar = ns.CreateSpellBar({
     key = "tracking",
     frameName = "HunterHelperTrackingBar",
@@ -68,6 +106,7 @@ ns.TrackingBar = ns.CreateSpellBar({
     entries = Entries,
     readActive = ReadActive,
     needed = function() return ns.TargetTrackSpell() end,
+    onCast = function(key) SetTrack(key) end,
     hints = {
         active = "Tracking this now",
         needed = "Your target's creature type: click to track it",

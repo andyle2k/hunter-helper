@@ -44,6 +44,36 @@ end
 
 local HAWK_KEY = ns.HAWK_IDS[1]
 
+-- Active aspect for other displays (the Tribute HUD), independent of the bar being shown.
+-- Read from your buffs; while the game hides them, the last known one, kept current by
+-- your own aspect casts (and bar clicks whose spell ID was hidden).
+--   returns key (entry.ids[1]) = that aspect is on, false = no aspect, nil = unknown
+local aspectMemory = nil
+local function EntryFor(spellID)
+    local name = ns.SpellName(spellID)
+    for _, e in ipairs(ASPECTS) do
+        for _, id in ipairs(e.ids) do if id == spellID then return e.ids[1] end end
+        if name and name == ns.SpellName(e.ids[1]) then return e.ids[1] end
+    end
+end
+function ns.ActiveAspect()
+    if not ns.AurasHidden() then
+        aspectMemory = false
+        for _, e in ipairs(ASPECTS) do
+            if ns.PlayerHasAura(e.ids, ns.SpellName(e.ids[1])) then aspectMemory = e.ids[1] break end
+        end
+    end
+    return aspectMemory
+end
+local aspectEv = CreateFrame("Frame")
+pcall(aspectEv.RegisterUnitEvent, aspectEv, "UNIT_SPELLCAST_SUCCEEDED", "player")
+aspectEv:SetScript("OnEvent", function(_, _, _, _, spellID)
+    spellID = ns.Plain(spellID)
+    if type(spellID) ~= "number" then return end
+    local key = EntryFor(spellID)
+    if key then aspectMemory = key end
+end)
+
 ns.AspectsBar = ns.CreateSpellBar({
     key = "aspects",
     frameName = "HunterHelperAspectsBar",
@@ -54,7 +84,7 @@ ns.AspectsBar = ns.CreateSpellBar({
     needed = function() return ns.NeedHawk() and HAWK_KEY or nil end,
     events = { "UNIT_AURA" },
     -- keep the Hawk reminder in step when a click here switched aspect in combat
-    onCast = function(key) ns.SetHawkMemory(key == HAWK_KEY) end,
+    onCast = function(key) aspectMemory = key ns.SetHawkMemory(key == HAWK_KEY) end,
     hints = {
         active = "Aspect on now",
         needed = "Aspect of the Hawk is off: click to cast",
