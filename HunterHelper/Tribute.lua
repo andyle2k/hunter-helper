@@ -3,7 +3,7 @@
 -- Drink key + pet cues: the "after the drop" half of the Feign Death loop, safe to mash.
 -- Set the key and the on/off toggle in the options (/hh > Dire Maul tribute assist).
 --   /hh drink <item name>     what the key drinks (default Morning Glory Dew)
--- Only a solo hunter inside Dire Maul gets the key; it arms on any drop of your own combat
+-- Only a hunter on a tribute run (run panel Yes/No; unanswered = solo) in Dire Maul gets the key; it arms on any drop of your own combat
 -- (anywhere in Dire Maul). The texts only show at the King (his level-62 plate visible, or
 -- the King Gordok encounter running).
 -- Feign Death stays on your own FD macro: the [combat] macro check reads "in" for the
@@ -28,7 +28,7 @@
 --           the pet's Attack is active; on the table while passive still despawns them)
 --           "Pet attacking focused spirit - not on King/Cho table yet" (yellow)
 --           "DON'T FD - Pet ... passive/hiding" (red)
--- Big indicators (anywhere in Dire Maul as a solo hunter, option "hud"): FD icon with
+-- Big indicators (anywhere in Dire Maul on a tribute run, option "hud"): FD icon with
 -- cooldown spiral + seconds, and an IN COMBAT / OUT OF COMBAT badge below the character.
 -- The texts show even with no key set (key and settings are per character); only the
 -- drink arming needs the key.
@@ -48,9 +48,12 @@ local function Plain(v) if v == nil or IsSecret(v) then return nil end return v 
 local function Print(msg) DEFAULT_CHAT_FRAME:AddMessage("|cffabd473Hunter Helper:|r " .. tostring(msg)) end
 
 -- Debug log: the HunterHelperDump recorder sets a logger while recording (API.SetLogger).
+-- The run tracker's King fight log (TributeRuns.lua) listens too (API.AddListener).
 local logger
+local listeners = {}
 local function Log(kind, fields)
     if logger then pcall(logger, kind, fields or {}) end
+    for i = 1, #listeners do pcall(listeners[i], kind, fields or {}) end
 end
 -- your combat flags as the client sees them right now (all readable during the fight)
 local function Flags()
@@ -67,6 +70,29 @@ end
 local function T()
     local db = ns.DB and ns.DB()
     return db and db.tribute
+end
+
+-- Run tracker state (TributeRuns.lua) lives in HunterHelperDB.tributeRuns: not in the
+-- defaults, so "/hh export all" never carries your run log.
+local function RunStore()
+    local db = ns.DB and ns.DB()
+    if not db then return nil end
+    if type(db.tributeRuns) ~= "table" then db.tributeRuns = {} end
+    local s = db.tributeRuns
+    if type(s.runs) ~= "table" then s.runs = {} end
+    return s
+end
+-- Is this Dire Maul visit a tribute run? Your answer on the run panel (true / false) for
+-- this instance; with no answer yet: yes when you're not in a group (the old rule).
+local function TributeRunChoice()
+    local s = RunStore()
+    if not s or s.tributeRun == nil then return nil end
+    return s.tributeRun and true or false
+end
+local function IsTributeRun()
+    local c = TributeRunChoice()
+    if c ~= nil then return c end
+    return not (IsInGroup() or IsInRaid())
 end
 
 local function DrinkName()
@@ -126,7 +152,8 @@ end
 -- Inside Dire Maul the subzone is empty and the map position is nil, so the King's courtyard
 -- is read from the King himself: his level-62 plate (names are secret, levels aren't;
 -- nothing else in Dire Maul is above 61) or the King Gordok encounter.
---   setup gate (key bound): toggle on, hunter, solo, inside Dire Maul
+--   setup gate (key bound): toggle on, hunter, inside Dire Maul, a tribute run (the run
+--   panel's Yes/No; unanswered = not in a group)
 --   cue gate (texts): setup gate + at the King; arming the key also needs a key set
 local inEncounter = false
 local kingSeenAt = -100
@@ -136,7 +163,7 @@ local function SetupGate()
     if not t or not t.enabled then return false end
     local _, class = UnitClass("player")
     if class ~= "HUNTER" then return false end
-    if IsInGroup() or IsInRaid() then return false end
+    if not IsTributeRun() then return false end
     local name, _, _, _, _, _, _, instID = GetInstanceInfo()
     instID, name = Plain(instID), Plain(name)
     return instID == 429 or (type(name) == "string" and name:find("Dire Maul") ~= nil)
@@ -392,7 +419,7 @@ end
 ---------------------------------------------------------------------------- big FD / combat HUD
 -- Two big indicators just below your character, so you don't have to watch the FD button
 -- and your nameplate: [active aspect] [tracking] [FD icon: cooldown spiral + seconds] [IN COMBAT / OUT OF COMBAT].
--- Shown as a solo hunter anywhere in Dire Maul (the setup gate), not only at the King.
+-- Shown on a tribute run anywhere in Dire Maul (the setup gate), not only at the King.
 -- Non-secure, so it updates in combat. Move / resize with /hh unlock (or the minimap menu).
 local HUD_H, BADGE_W = 60, 230
 local ICON_GAP, BADGE_GAP = 28, 18   -- room between icons for their labels
@@ -841,7 +868,7 @@ end)
 ---------------------------------------------------------------------------- binding + events
 local ev = CreateFrame("Frame")
 local bindPending = false
--- The key only takes over <KEY> while the setup gate holds (hunter, solo, in Dire Maul);
+-- The key only takes over <KEY> while the setup gate holds (hunter, tribute run, in Dire Maul);
 -- anywhere else your normal binding for that key works. Not possible in combat: retried
 -- at the first moment out of combat.
 local clicksOn = nil   -- "down" | "up": which half of a press the key acts on
@@ -941,7 +968,7 @@ ev:SetScript("OnEvent", function(_, event, arg1, arg2)
     end
     if not T() then return end
     if event == "PLAYER_REGEN_ENABLED" then
-        -- your own combat dropped: arm the key (it's only bound as a solo hunter in Dire
+        -- your own combat dropped: arm the key (it's only bound on a tribute run in Dire
         -- Maul). No King / feign check: being out of combat is all the drink needs.
         Log("regen-enabled", Flags())
         armPending, armSince = true, GetTime()
@@ -1116,6 +1143,23 @@ local API = {
         return key:GetAttribute("hhstate")
     end,
     IsActiveHere = function() return SetupGate() end,
+    -- run tracker (TributeRuns.lua): its saved state, and the per-instance tribute choice
+    Store = RunStore,
+    AddListener = function(fn) listeners[#listeners + 1] = fn end,
+    PlayerKingThreat = function() return PlayerKingThreat() end,   -- 0-3, nil = off his table
+    PetBossTables = function() return PetBossTables() end,         -- onKing, onCho
+    PetAttacking = function() return PetAttacking() end,
+    IsTributeRun = IsTributeRun,
+    GetTributeRunChoice = TributeRunChoice,     -- true / false, nil = unanswered (auto)
+    SetTributeRun = function(v)                 -- true / false / nil (back to auto)
+        local s = RunStore()
+        if not s then return false end
+        if v == nil then s.tributeRun = nil else s.tributeRun = v and true or false end
+        if not IsTributeRun() then Cue(nil) end
+        BindKeys()   -- in combat this waits for the next moment out of combat
+        if IsTributeRun() and not UnitAffectingCombat("player") then TryArm("tribute run on") end
+        return true
+    end,
     -- drink only below this mana % (100 = always); takes effect out of combat within 1s
     GetDrinkBelow = DrinkBelow,
     SetDrinkBelow = function(v)
@@ -1130,7 +1174,7 @@ local API = {
         local t = T()
         if not (t and t.key) then Print("keytest: no drink key set") return end
         if not SetupGate() then
-            Print("keytest: the drink key only takes over " .. t.key .. " as a solo hunter in Dire Maul")
+            Print("keytest: the drink key only takes over " .. t.key .. " on a tribute run in Dire Maul (run panel: Tribute run? Yes)")
             return
         end
         if not InCombatLockdown() then BindKeys() end

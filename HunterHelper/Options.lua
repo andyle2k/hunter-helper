@@ -149,11 +149,12 @@ local function CreateTributeOptions(parentCategory)
     -------------------------------------------------------------- left: assist
     local y = -78
     Header("Drink key and cues", LEFT, y); y = y - 22
-    Check("Tribute assist (solo hunter, at King Gordok)", LEFT, y,
+    Check("Tribute assist (tribute runs, at King Gordok)", LEFT, y,
         function() return trib.IsEnabled() end,
         function(v) trib.SetEnabled(v) end,
-        "Drink key and Feign Death cues for the King Gordok fight. Only active as a solo "
-        .. "hunter inside Dire Maul; the texts only show at the King."); y = y - 30
+        "Drink key and Feign Death cues for the King Gordok fight. Only active as a hunter "
+        .. "inside Dire Maul on a tribute run (Yes on the run panel; unanswered = not in a "
+        .. "group); the texts only show at the King."); y = y - 30
     local keyLabel = content:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
     keyLabel:SetPoint("TOPLEFT", LEFT, y - 4)
     keyLabel:SetText("Drink key:")
@@ -342,13 +343,36 @@ local function CreateTributeOptions(parentCategory)
     end
 
     Header("Big FD / combat indicators", RIGHT, y); y = y - 22
-    Check("Show them in Dire Maul (solo)", RIGHT, y,
+    Check("Show them in Dire Maul (tribute runs)", RIGHT, y,
         function() return db().tribute.hud end, function(v) db().tribute.hud = v end,
         "Your active aspect and tracking, a big Feign Death icon (cooldown spiral + seconds left) and an IN COMBAT / OUT OF "
         .. "COMBAT badge just below your character, anywhere in Dire Maul as a solo hunter. "
         .. "Move / resize it with Unlock on the main page (or /hh unlock)."); y = y - 26
     Slider("Indicator size", RIGHT, y, 0.5, 2.5, 0.05, function() return db().scale.tributeHud or 1 end,
         function(v) ns.SetElementScale("tributeHud", v) end, Pct); y = y - 60
+
+    Header("Run timer and log", RIGHT, y); y = y - 22
+    Check("Show the run panel in Dire Maul", RIGHT, y,
+        function() return db().tribute.runPanel end,
+        function(v) db().tribute.runPanel = v if ns.TributeRuns then ns.TributeRuns.Paint() end end,
+        "Tribute run? Yes/No for this instance, Start run, run timer, At King / Dogs dead "
+        .. "checkpoints; King engaged / despawned / dead are logged by themselves. "
+        .. "/hh run start|end|king|dogs work from macros."); y = y - 26
+    Slider("Run panel size", RIGHT, y, 0.5, 2.5, 0.05, function() return db().scale.tributeRun or 1 end,
+        function(v) ns.SetElementScale("tributeRun", v) end, Pct); y = y - 56
+    Check("King fight log (timeline in each run)", RIGHT, y,
+        function() return db().tribute.fightLog end, function(v) db().tribute.fightLog = v end,
+        "While the King is pulled: your casts (FD, drinks, potions), FD resisted / broke, drinks lost, "
+        .. "combat drops, the King's aggro on you, your pet's boss tables / attack state / death, "
+        .. "King casts. Enemy spells and HP are hidden from addons in Dire Maul. See it with Log > Details."); y = y - 26
+    Check("Turn on the game's combat log during runs", RIGHT, y,
+        function() return db().tribute.combatLog end, function(v) db().tribute.combatLog = v end,
+        "Runs /combatlog from Start run (or the King pull) to the end of the run. The file "
+        .. "(Logs\\WoWCombatLog*.txt) has everything: every spell, damage and HP. Untested on "
+        .. "Forever: if the game shows a \"blocked\" popup, turn this off and type /combatlog yourself."); y = y - 30
+    if ns.TributeRuns then
+        Button("Open run log", RIGHT, y, 140, function() ns.TributeRuns.ShowLog() end); y = y - 30
+    end
 
     content = mainContent
     p:SetScript("OnShow", Refresh)
@@ -542,6 +566,7 @@ local LOCK_ELEMENTS = {
     { key = "aspects",     label = "Aspects bar",          on = function(d) return d.aspects.enabled end },
     { key = "markers",     label = "Dire Maul marker bar", on = function(d) return d.tribute.markBar end },
     { key = "tributeHud",  label = "Dire Maul FD / combat", on = function(d) return d.tribute.hud end },
+    { key = "tributeRun",  label = "Dire Maul run timer",  on = function(d) return d.tribute.runPanel end },
 }
 
 local function ElementLabel(e)

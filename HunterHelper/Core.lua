@@ -36,7 +36,11 @@ local DEFAULTS = {
     -- drinkBelow: the drink key only drinks below this mana % (100 = always drink)
     -- fallbackPresses: presses after FD with no combat drop before the key sends the pet anyway
     -- hud: big FD cooldown + in/out of combat indicators near the screen centre
-    tribute = { enabled = true, markBar = true, drinkBelow = 100, fallbackPresses = 14, hud = true },
+    -- runPanel: Dire Maul run timer / checkpoints panel (TributeRuns.lua); the run log itself
+    -- is db.tributeRuns (not a default, so "export all" leaves it out)
+    -- fightLog: King fight timeline in each run; combatLog: switch on the game's /combatlog during runs
+    tribute = { enabled = true, markBar = true, drinkBelow = 100, fallbackPresses = 14, hud = true, runPanel = true,
+        fightLog = true, combatLog = false },
     -- raid consumables bar (Consumables.lua); cats[key] = false hides a category
     consumables = { enabled = true, onlyRaid = true, hideMissing = false, pack = false, guard = true, perRow = 10, cats = {} },
     -- tracking bar (Tracking.lua): one button per known tracking spell
@@ -1085,6 +1089,7 @@ local function Help()
     Print("/hh reset - reset positions and sizes    /hh test - sample alert")
     Print("/hh drink <item> - what the Dire Maul tribute drink key drinks")
     Print("/hh markers - toggle the Dire Maul marker bar")
+    Print("/hh runs - Dire Maul run log    /hh run start | end | king | dogs | new - run panel from macros")
     Print("/hh cons - toggle the raid consumables bar    /hh minimap - toggle the minimap button")
     Print("/hh trackbar - toggle the tracking bar    /hh aspectbar - toggle the aspects bar")
     Print("/hh custom - toggle your custom action bar    /hh grid <rows> <cols> - its size")
@@ -1108,6 +1113,10 @@ SlashCmdList.HUNTERHELPER = function(msg)
         end
         Print("Tribute drink key drinks: " .. ns.Tribute.GetDrink()
             .. "  (/hh drink <item name>, /hh drink reset)")
+        return
+    end
+    if (cmd == "run" or cmd == "runs") and ns.TributeRuns then
+        ns.TributeRuns.Slash(cmd, arg)
         return
     end
     if cmd == "keytest" and ns.Tribute then

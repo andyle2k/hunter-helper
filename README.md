@@ -4,7 +4,7 @@ A World of Warcraft (Forever) addon for hunters:
 
 - **Reminders** for Trueshot Aura, Aspect of the Hawk, creature-type tracking (Improved Tracking) and ammo, each with a one-key fix button.
 - **Bars:** an aspects bar, a tracking bar, a raid consumables bar and a custom action bar you fill yourself.
-- **Dire Maul tribute assist** for soloing King Gordok and Cho'Rush with a pet: a drink key, Feign Death safety cues, a big HUD and a raid-marker bar. See [Dire Maul tribute assist](#dire-maul-tribute-assist) below.
+- **Dire Maul tribute assist** for soloing King Gordok and Cho'Rush with a pet: a drink key, Feign Death safety cues, a big HUD, a raid-marker bar, and a run timer that logs your runs. See [Dire Maul tribute assist](#dire-maul-tribute-assist) below.
 
 ## Install
 
@@ -24,6 +24,8 @@ A World of Warcraft (Forever) addon for hunters:
 | `/hh drink <item>` | What the tribute drink key drinks (`/hh drink reset` for Morning Glory Dew) |
 | `/hh keytest` | Check the tribute drink key's binding (in Dire Maul) |
 | `/hh markers` | Toggle the Dire Maul marker bar |
+| `/hh runs` | Open the Dire Maul run log |
+| `/hh run start \| end \| king \| dogs \| new` | Drive the run panel from macros |
 | `/hh cons` / `/hh trackbar` / `/hh aspectbar` / `/hh custom` | Toggle the consumables, tracking, aspects and custom bars |
 | `/hh grid <rows> <cols>` | Size of the custom bar |
 | `/hh export` / `/hh export all` / `/hh import` | Share your layout, or every setting, as a string |
@@ -60,7 +62,7 @@ Where the pet can't get back to the spirit fast enough (for example, on the ramp
 ### Setup
 
 1. Open `/hh` > **Dire Maul tribute assist**.
-2. **Set the drink key.** This is a key the addon takes over only while you are a solo hunter inside Dire Maul. Everywhere else, your normal binding for that key works. Use `/hh keytest` in Dire Maul to check it's bound.
+2. **Set the drink key.** This is a key the addon takes over only while you are a hunter inside Dire Maul on a tribute run (answer **Yes** to *Tribute run?* on the run panel; if you don't answer, it counts as a tribute run when you're not in a group). Everywhere else, your normal binding for that key works. Use `/hh keytest` in Dire Maul to check it's bound.
 3. **Pick the drink.** Drag a drink from your bags onto the drink slot, or use `/hh drink <item name>`. The default is Morning Glory Dew. Right-click the slot to reset it. The slot warns you when you have none in your bags. The key and drink are saved per character.
 4. **Make the two Feign Death macros** below and put them on your bars.
 5. The **marker bar** and **big FD / combat indicators** are on by default. Place them with `/hh unlock`.
@@ -146,7 +148,7 @@ Under these, the Feign Death cooldown and a short note on what your last key pre
 
 ### Big HUD
 
-**Show them in Dire Maul (solo)** under **Big FD / combat indicators** is on by default. A row of large icons appears below your character, anywhere in Dire Maul, so you don't have to watch your bars:
+**Show them in Dire Maul (tribute runs)** under **Big FD / combat indicators** is on by default. A row of large icons appears below your character, anywhere in Dire Maul, so you don't have to watch your bars:
 
 **[Aspect] [Tracking] [Feign Death] [IN COMBAT / OUT OF COMBAT]**
 
@@ -159,6 +161,20 @@ Change its size with **Indicator size**, or move and resize it with `/hh unlock`
 ### Marker bar
 
 The marker bar has eight raid-marker icons and a clear button, shown inside Dire Maul. Target a mob and click an icon to mark it. Right-click any icon, or click the X, to clear your target's marker. The buttons work in combat. The icon on your current target has a gold frame, and markers already on living mobs are bright. The client doesn't let addons place markers by themselves, so it never marks automatically. Toggle the bar with `/hh markers`.
+
+### Run timer and log
+
+A small panel shows inside Dire Maul (and anywhere while a run's clock is running). Move it with `/hh unlock`; turn it off under **Run timer and log** on the Dire Maul tribute options page.
+
+- **Tribute run? Yes / No** for this instance. It switches the tribute assist (drink key, cues, HUD) on or off. Right-click either button to go back to auto (on when you're not in a group).
+- **Start run** starts the clock. **End run** (click twice) stops it by hand. After a run, the button becomes **New run**.
+- **At King** and **Dogs dead** are checkpoints you click. Right-click one to clear it. *At King* also starts the King fight timer shown under the main timer.
+- Logged by themselves: **King engaged** (each pull, numbered), **King despawned** (each reset), **King dead** (ends the run), and your deaths. Pulling the King with no run going starts one, marked as auto-started.
+- **New instance:** the addon reads the instance id from creature GUIDs on the way in. When it differs from last time, an unfinished run is closed as "new instance" and the *Tribute run?* answer resets. The "Dire Maul has been reset." message does the same on your next zone-in. GUIDs are hidden in the King's courtyard, so this works from the trash on the way. All Dire Maul wings share one map, so going into East or West counts as a different instance too.
+- **Cho'Rush: Priest / Shaman / Mage**: pick his type on the panel (it turns red and asks when the King is pulled). Click it again or right-click to clear; you can still set it after the kill. The addon can't detect it by itself: enemy spells are hidden from addons in Dire Maul. The log shows kills, average King fight and despawns per type.
+- **King fight log** (on by default, option *King fight log*): while the King is pulled, each run records a timeline of what addons can see: your casts (Feign Death, drinks, potions, everything else; Auto Shot only counted), FD resisted or broke early, drinks lost, combat drops, the King turning to you or on you (and for how long), your pet's boss tables, attack/passive state and death, and when the King starts a cast. HP, mana and which spell an enemy casts are hidden from addons in Dire Maul, so they're not in it. In the log, type a run number and press **Details** for its timeline.
+- **The game's combat log** (option *Turn on the game's combat log during runs*, off by default): runs `/combatlog` from the start of a run to its end. That file (`Logs\WoWCombatLog*.txt`) has everything: every spell with names, damage, healing and HP. It's what Warcraft Logs uploads. This option hasn't been tested on Forever yet. If the game shows a "blocked" popup, turn it off and type `/combatlog` yourself.
+- **Log** (or `/hh runs`) lists every run with date, tribute or not, result, total time, King fight time, engages, despawns, deaths and the checkpoint splits, plus your best and average tribute kills. Runs are saved per character in `WTF\Account\<account>\<realm>\<character>\SavedVariables\HunterHelper.lua` when you log out or `/reload`. `/hh export all` doesn't include them.
 
 ### Recording a run (HunterHelperDump)
 
