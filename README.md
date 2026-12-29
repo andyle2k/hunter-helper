@@ -4,6 +4,7 @@ A World of Warcraft (Forever) addon for hunters:
 
 - **Reminders** for Trueshot Aura, Aspect of the Hawk, creature-type tracking (Improved Tracking) and ammo, each with a one-key fix button.
 - **Bars:** an aspects bar, a tracking bar, a raid consumables bar (picks up whatever flasks, elixirs, potions, buff food, weapon oils and similar are in your bags) and a custom action bar you fill yourself.
+- **Instance counter:** the dungeons you entered in the last hour against the limit of 5, with the time spent in each and a reset button. See [Instance counter](#instance-counter) below.
 - **Dire Maul tribute assist** for soloing King Gordok and Cho'Rush with a pet: a drink key, Feign Death safety cues, a big HUD, a raid-marker bar, and a run timer that logs your runs. See [Dire Maul tribute assist](#dire-maul-tribute-assist) below.
 
 ## Install
@@ -26,12 +27,28 @@ A World of Warcraft (Forever) addon for hunters:
 | `/hh markers` | Toggle the Dire Maul marker bar |
 | `/hh runs` | Open the Dire Maul run log |
 | `/hh run start \| end \| king \| dogs \| new` | Drive the run panel from macros |
+| `/hh instances` | Toggle the instance counter |
+| `/hh instances reset` | Reset all instances (works in a macro) |
 | `/hh cons` / `/hh trackbar` / `/hh aspectbar` / `/hh custom` | Toggle the consumables, tracking, aspects and custom bars |
 | `/hh grid <rows> <cols>` | Size of the custom bar |
 | `/hh export` / `/hh export all` / `/hh import` | Share your layout, or every setting, as a string |
 | `/hh minimap` | Toggle the minimap button |
 
 Left-click the minimap button to open the settings. Right-click it for the lock/unlock menu.
+
+---
+
+## Instance counter
+
+The game lets your account into 5 new dungeon instances an hour. A small panel shows how many you have used (`Instances 3/5`), and for each one the time you spent inside and how long until it stops counting. At 5 it shows when the next place frees up. Move it with `/hh unlock`; turn it off with `/hh instances` or in `/hh`.
+
+- **Reset** resets all your instances with one click, without a confirmation. It works outside instances, solo or as group leader. A reset doesn't free a place: the next instance you enter counts as a new one.
+- An instance's hour starts when you **leave** it. Going back into the same one doesn't use another place, but its hour starts again when you leave.
+- All your characters count together, on any class, as long as the addon is enabled on them. Raids are listed but don't count.
+- Going back in counts as a new instance after a reset, a change of group leader, or 30 minutes outside. The addon then checks this against the instance id in creature GUIDs, where the game shows them, and corrects the count. When it can't tell, it counts a new one.
+- Instances you entered before installing this (or with the addon off) aren't known. If the game refuses you with "too many instances", the panel shows that instead.
+
+The rules follow ForeverSimpleInstanceTracker by Adrian (MIT).
 
 ---
 

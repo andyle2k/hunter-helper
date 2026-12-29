@@ -122,6 +122,19 @@ local function QuestTrackerSection(x, y)
     return y
 end
 
+-- Instance counter options (any class: the limit is per account); returns the next free y.
+local function InstanceSection(x, y)
+    Header("Instance counter", x, y); y = y - 22
+    Check("Show the instance counter", x, y, function() return ns.Instances.IsEnabled() end,
+        function(v) ns.Instances.SetEnabled(v) end,
+        "Dungeons entered in the last hour out of the 5 the game allows, the time spent in each and "
+        .. "when each stops counting, plus a button that resets all instances. All your characters "
+        .. "count together. /hh instances toggles it."); y = y - 30
+    Slider("Instance counter size", x, y, 0.5, 2.5, 0.05, function() return ns.DB().scale.instances or 1 end,
+        function(v) ns.SetElementScale("instances", v) end, Pct); y = y - 56
+    return y
+end
+
 local IMP_LABEL = { auto = "Auto-detect", on = "Always on", off = "Always off" }
 local IMP_NEXT = { auto = "on", on = "off", off = "auto" }
 
@@ -411,8 +424,8 @@ function ns.CreateOptions(isHunter)
 
     if not isHunter then
         Note("This character is not a hunter, so Hunter Helper is idle (only the quest tracker "
-            .. "options below apply).", LEFT, -80, 620)
-        contentBottom = math.min(contentBottom, QuestTrackerSection(LEFT, -110))
+            .. "and instance counter options below apply).", LEFT, -80, 620)
+        contentBottom = math.min(contentBottom, InstanceSection(LEFT, QuestTrackerSection(LEFT, -110) - 8))
     else
         local db = ns.DB
 
@@ -518,6 +531,7 @@ function ns.CreateOptions(isHunter)
         Button("Show sample alert", RIGHT, y, 220, function() SlashCmdList.HUNTERHELPER("test") end)
         y = y - 38
 
+        y = InstanceSection(RIGHT, y)
         Header("Import / export", RIGHT, y); y = y - 22
         Note("Copy your layout (positions and sizes) or every setting as text, to keep as a "
             .. "backup or load on another character. /hh export, /hh import.", RIGHT, y, 290); y = y - 34
@@ -565,6 +579,7 @@ local LOCK_ELEMENTS = {
     { key = "consumables", label = "Raid consumables bar", on = function(d) return d.consumables.enabled end },
     { key = "tracking",    label = "Tracking bar",         on = function(d) return d.tracking.enabled end },
     { key = "aspects",     label = "Aspects bar",          on = function(d) return d.aspects.enabled end },
+    { key = "instances",   label = "Instance counter",     on = function(d) return d.instances.enabled end },
     { key = "markers",     label = "Dire Maul marker bar", on = function(d) return d.tribute.markBar end },
     { key = "tributeHud",  label = "Dire Maul FD / combat", on = function(d) return d.tribute.hud end },
     { key = "tributeRun",  label = "Dire Maul run timer",  on = function(d) return d.tribute.runPanel end },

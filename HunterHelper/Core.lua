@@ -49,6 +49,8 @@ local DEFAULTS = {
     aspects = { enabled = true, onlyCombat = false },
     -- custom action bar (CustomBar.lua): a rows x cols grid; slots[i] = { kind, id, name }
     custom = { enabled = true, rows = 1, cols = 6, showEmpty = true, onlyCombat = false, slots = {} },
+    -- instance counter (Instances.lua); the list itself is account-wide: HunterHelperAccountDB
+    instances = { enabled = true },
     -- minimap button (Options.lua); angle in degrees around the minimap
     minimap = { show = true, angle = 225 },
     -- Blizzard objective tracker ("All Objectives" / "Quests"): hide it, or collapse it on login / reload
@@ -1090,6 +1092,7 @@ local function Help()
     Print("/hh drink <item> - what the Dire Maul tribute drink key drinks")
     Print("/hh markers - toggle the Dire Maul marker bar")
     Print("/hh runs - Dire Maul run log    /hh run start | end | king | dogs | new - run panel from macros")
+    Print("/hh instances - toggle the instance counter    /hh instances reset - reset all instances")
     Print("/hh cons - toggle the raid consumables bar    /hh minimap - toggle the minimap button")
     Print("/hh trackbar - toggle the tracking bar    /hh aspectbar - toggle the aspects bar")
     Print("/hh custom - toggle your custom action bar    /hh grid <rows> <cols> - its size")
@@ -1127,6 +1130,13 @@ SlashCmdList.HUNTERHELPER = function(msg)
         local on = not ns.Markers.Get("markBar")
         ns.Markers.Set("markBar", on)
         Print("Dire Maul marker bar: " .. OnOff(on))
+        if ns.RefreshOptions then ns.RefreshOptions() end
+        return
+    end
+    if (cmd == "instances" or cmd == "instance") and ns.Instances then
+        if arg == "reset" then ns.Instances.Reset() return end
+        ns.Instances.SetEnabled(not db.instances.enabled)
+        Print("Instance counter: " .. OnOff(db.instances.enabled))
         if ns.RefreshOptions then ns.RefreshOptions() end
         return
     end
