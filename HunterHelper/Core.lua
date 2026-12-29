@@ -42,7 +42,7 @@ local DEFAULTS = {
     tribute = { enabled = true, markBar = true, drinkBelow = 100, fallbackPresses = 14, hud = true, runPanel = true,
         fightLog = true, combatLog = false },
     -- raid consumables bar (Consumables.lua); cats[key] = false hides a category
-    consumables = { enabled = true, onlyRaid = true, hideMissing = false, pack = false, guard = true, perRow = 10, cats = {} },
+    consumables = { enabled = true, onlyRaid = true, pack = false, guard = true, perRow = 10, cats = {} },
     -- tracking bar (Tracking.lua): one button per known tracking spell
     tracking = { enabled = true, onlyCombat = false },
     -- aspects bar (Aspects.lua): one button per known aspect

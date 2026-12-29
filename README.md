@@ -3,7 +3,7 @@
 A World of Warcraft (Forever) addon for hunters:
 
 - **Reminders** for Trueshot Aura, Aspect of the Hawk, creature-type tracking (Improved Tracking) and ammo, each with a one-key fix button.
-- **Bars:** an aspects bar, a tracking bar, a raid consumables bar and a custom action bar you fill yourself.
+- **Bars:** an aspects bar, a tracking bar, a raid consumables bar (picks up whatever flasks, elixirs, potions, buff food, weapon oils and similar are in your bags) and a custom action bar you fill yourself.
 - **Dire Maul tribute assist** for soloing King Gordok and Cho'Rush with a pet: a drink key, Feign Death safety cues, a big HUD, a raid-marker bar, and a run timer that logs your runs. See [Dire Maul tribute assist](#dire-maul-tribute-assist) below.
 
 ## Install

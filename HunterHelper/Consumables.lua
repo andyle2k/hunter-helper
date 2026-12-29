@@ -1,94 +1,35 @@
 -- Hunter Helper: raid consumables bar.
 --
--- When you're in a raid group, shows a movable bar of the Marksmanship raid consumables
--- recommended by Icy Veins (WoW Forever guide). Items you have in your bags are clickable;
--- ones you don't have are greyed out. Each button is a SecureActionButton (type "item"),
--- so a click uses the item. Secure buttons can only be shown/hidden/re-laid-out out of
--- combat; in combat only their look (grey, count, cooldown) changes.
---
--- Not included on purpose: ammo (goes in the ammo slot), Black Lotus (a herb) and
--- Blessing of Might (a paladin buff).
+-- When you're in a raid group, shows a movable bar of the consumables in your bags. There
+-- is no item list: every item is sorted by its item class and "Use:" text (Classify), so
+-- new items show up by themselves. Each button is a SecureActionButton (type "item"), so a
+-- click uses the item. Secure buttons can only be shown/hidden/re-laid-out out of combat;
+-- in combat only their look (grey, count, cooldown) changes.
 
 local ADDON, ns = ...
 local Try, Plain = ns.Try, ns.Plain
 
 ---------------------------------------------------------------------------
--- Item list, grouped into rows. IDs from the Icy Veins WoW Forever database
--- (250xxx / 260xxx are Forever-only items). slot = weapon slot the item is applied to.
+-- Categories, one row each, in bar order. tip = what lands in it (settings page).
 ---------------------------------------------------------------------------
 local CATEGORIES = {
-    { key = "flask", label = "Flasks", items = {
-        { id = 13511, name = "Flask of Distilled Wisdom" },
-        { id = 13510, name = "Flask of the Titans" },
-    } },
-    { key = "elixir", label = "Elixirs", items = {
-        { id = 13452,  name = "Elixir of the Mongoose" },
-        { id = 9187,   name = "Elixir of Greater Agility" },
-        { id = 250350, name = "Elixir of Ferocity" },
-        { id = 9179,   name = "Elixir of Greater Intellect" },
-        { id = 250341, name = "Greater Mageblood Elixir" },
-        { id = 250340, name = "Lesser Mageblood Elixir" },
-        { id = 250329, name = "Elixir of the Phalanx" },
-        { id = 250348, name = "Elixir of the Whale" },
-        { id = 9206,   name = "Elixir of Greater Strength" },
-    } },
-    { key = "juju", label = "Juju and drinks", items = {
-        { id = 12460,  name = "Juju Might" },
-        { id = 12451,  name = "Juju Power" },
-        { id = 12820,  name = "Winterfall Firewater" },
-        { id = 246948, name = "Distilled Firewater" },
-        { id = 18284,  name = "Kreeg's Stout Beatdown" },
-        { id = 21151,  name = "Rumsey Rum Black Label" },
-    } },
-    { key = "blasted", label = "Blasted Lands buffs and scrolls", items = {
-        { id = 8410,  name = "R.O.I.D.S." },
-        { id = 8412,  name = "Ground Scorpok Assay" },
-        { id = 8423,  name = "Cerebral Cortex Compound" },
-        { id = 8411,  name = "Lung Juice Cocktail" },
-        { id = 8424,  name = "Gizzard Gum" },
-        { id = 10310, name = "Scroll of Strength IV" },
-    } },
-    -- ids = ranks, best first: the button uses the best one in your bags.
-    { key = "weapon", label = "Weapon oils and stones", items = {
-        { ids = { 20748, 20747, 20745 }, name = "Mana Oil (Brilliant / Lesser / Minor)", slot = 16 },
-        { ids = { 12404, 7964, 2871, 2863, 2862 }, name = "Sharpening Stone (any rank)", slot = 16 },
-        { ids = { 12643, 7965, 3241, 3240, 3239 }, name = "Weightstone (any rank, blunt weapons)", slot = 16 },
-    } },
-    { key = "food", label = "Food", items = {
-        { id = 250072, name = "Swiftstrike Steak", buff = "Well Fed" },
-        { id = 250069, name = "Flank au Poivre",   buff = "Well Fed" },
-    } },
-    -- use-on-demand items last: healing, potions, runes, explosives
-    { key = "health", label = "Healing potions and healthstones", items = {
-        { ids = { 13446, 3928, 1710, 929, 858, 118 }, name = "Healing Potion (best rank: Major ... Minor)" },
-        { id = 18253, name = "Major Rejuvenation Potion" },
-        { ids = { 19013, 19012, 9421, 19011, 19010, 5510, 19009, 19008, 5509, 19007, 19006, 5511, 19005, 19004, 5512 },
-          name = "Healthstone (best rank)" },
-    } },
-    { key = "protection", label = "Protection potions", items = {
-        { id = 13461, name = "Greater Arcane Protection Potion" },
-        { id = 13457, name = "Greater Fire Protection Potion" },
-        { id = 13456, name = "Greater Frost Protection Potion" },
-        { id = 13458, name = "Greater Nature Protection Potion" },
-        { id = 13459, name = "Greater Shadow Protection Potion" },
-    } },
-    { key = "potion", label = "Potions", items = {
-        { id = 13444,  name = "Major Mana Potion" },
-        { id = 6149,   name = "Greater Mana Potion" },
-        { id = 250943, name = "Major Frenzy Potion" },
-        { id = 250955, name = "Potion of Beast Slaying" },
-        { id = 9224,   name = "Potion of Demon Slaying" },
-    } },
-    { key = "rune", label = "Runes", items = {
-        { id = 12662, name = "Demonic Rune" },
-        { id = 20520, name = "Dark Rune" },
-    } },
-    { key = "explosive", label = "Explosives", items = {
-        { id = 10646,  name = "Goblin Sapper Charge" },
-        { id = 18641,  name = "Dense Dynamite" },
-        { id = 260814, name = "SAF-T Clever Dynamite" },
-    } },
+    { key = "flask",  label = "Flasks", tip = "Every flask in your bags." },
+    { key = "elixir", label = "Elixirs", tip = "Every elixir in your bags, and drinks the game files as elixirs (Winterfall Firewater)." },
+    { key = "buff",   label = "Scrolls, juju and other buffs",
+      tip = "Scrolls, and other items that raise a stat for minutes: juju, Blasted Lands buffs (R.O.I.D.S. etc.)." },
+    { key = "weapon", label = "Weapon oils and stones",
+      tip = "Mana and wizard oils, sharpening stones, weightstones. Applied to your main hand. Not rogue poisons or fishing lures." },
+    { key = "food",   label = "Buff food and drinks",
+      tip = "Food and drinks that give a buff (Well Fed, Stamina from rum...). Plain food and water are left out." },
+    -- use-on-demand items last
+    { key = "health", label = "Healing potions and healthstones", tip = "Healing and rejuvenation potions, healthstones." },
+    { key = "protection", label = "Protection potions", tip = "Potions that absorb damage." },
+    { key = "potion", label = "Other potions", tip = "Every other potion: mana, frenzy, slaying, free action..." },
+    { key = "rune",   label = "Runes", tip = "Items that restore mana at the cost of life: Demonic Rune, Dark Rune." },
+    { key = "explosive", label = "Explosives", tip = "Dynamite, bombs, grenades, sapper charges." },
 }
+local CAT_ORDER = {}
+for i, cat in ipairs(CATEGORIES) do CAT_ORDER[cat.key] = i end
 
 local BTN_SIZE, BTN_GAP, ROW_GAP = 34, 4, 6
 local QUESTION_MARK = 134400
@@ -111,6 +52,121 @@ local function ItemCooldown(id)
     return Plain(s), Plain(d), Plain(e)
 end
 
+local function ItemUseSpell(id)
+    local n, sid = Try(C_Item and C_Item.GetItemSpell, id)
+    if not n then n, sid = Try(GetItemSpell, id) end
+    return Plain(sid), Plain(n)
+end
+
+---------------------------------------------------------------------------
+-- What kind of consumable is an item?
+--   Item subclasses (checked against the Forever 1.60.1 item data) settle flasks,
+--   elixirs, scrolls and potions in any language. Oils, stones, healthstones and Blasted
+--   Lands buffs are all "Other", juju are quest items and runes (and some oils) are trade
+--   goods, so those are told apart by their "Use:" text, which needs an English client.
+---------------------------------------------------------------------------
+local CLASS_CONSUMABLE, CLASS_TRADE, CLASS_QUEST = 0, 7, 12
+local SUB_EXPLOSIVE, SUB_POTION, SUB_ELIXIR, SUB_FLASK, SUB_SCROLL, SUB_FOOD = 0, 1, 2, 3, 4, 5
+
+-- text: the "Use:" text in lower case ("" = none). Returns a category key or nil, and
+-- the extra aura to look for in the buff guard.
+local function Classify(classID, sub, text)
+    local function has(p) return text:find(p) ~= nil end
+    if classID == CLASS_CONSUMABLE then
+        if sub == SUB_FLASK then return "flask" end
+        if sub == SUB_ELIXIR then return "elixir" end
+        if sub == SUB_SCROLL then return "buff" end
+        if sub == SUB_POTION then
+            if has("absorbs") then return "protection" end
+            if has("restores") and has("health") then return "health" end
+            return "potion"
+        end
+        if sub == SUB_EXPLOSIVE then
+            return (has("damage") or has("explo")) and "explosive" or nil
+        end
+    elseif classID ~= CLASS_TRADE and classID ~= CLASS_QUEST then
+        return nil
+    end
+
+    local lasting = has("%d+ min") or has("%d+ hour") or has("%d+ hr")
+    if has("well fed") then return "food", "Well Fed" end
+    if (classID == CLASS_CONSUMABLE and sub == SUB_FOOD) or has("while eating") or has("while drinking") then
+        return lasting and "food" or nil
+    end
+    if has("to target weapon") or has("to the target weapon") or has("to a melee weapon")
+        or has("sharp weapon") or has("blunt weapon") or has("on a melee weapon") then
+        return "weapon"
+    end
+    if has("mana at the cost of") then return "rune" end
+    if has("^instantly restores [%d,%.]+ life") then return "health" end
+    if lasting and has("^increases") and not has("skill") then return "buff" end
+    return nil
+end
+
+local kinds = {}        -- itemID -> { cat, buff } once its data is loaded; cat nil = not for the bar
+local requested = {}    -- itemIDs whose data / spell text was already asked for
+local waiting = false   -- a bag item couldn't be sorted for certain yet
+
+local function ItemKind(id)
+    local k = kinds[id]
+    if k then return k end
+    local _, _, _, _, _, classID, sub = Try(C_Item and C_Item.GetItemInfoInstant or GetItemInfoInstant, id)
+    if classID ~= CLASS_CONSUMABLE and classID ~= CLASS_TRADE and classID ~= CLASS_QUEST then
+        k = {}
+        if classID then kinds[id] = k end
+        return k
+    end
+    local loaded = Try(C_Item and C_Item.IsItemDataCachedByID, id) ~= false
+    local sid = ItemUseSpell(id)
+    local text = sid and (Plain(Try(C_Spell and C_Spell.GetSpellDescription, sid)) or Plain(Try(GetSpellDescription, sid))) or ""
+    k = {}
+    k.cat, k.buff = Classify(classID, sub, text:lower())
+    if loaded and (text ~= "" or not sid) then
+        kinds[id] = k
+    else
+        waiting = true
+        if not requested[id] then
+            Try(C_Item and C_Item.RequestLoadItemDataByID, id)
+            if sid then
+                requested[id] = true
+                Try(C_Spell and C_Spell.RequestLoadSpellData, sid)
+            end
+        end
+    end
+    return k
+end
+
+local function ItemLevel(id)
+    local _, _, _, lvl = Try(C_Item and C_Item.GetItemInfo or GetItemInfo, id)
+    return Plain(lvl) or 0
+end
+
+-- Consumables in your bags, one entry per item: by category, best item level first.
+local function ScanBags()
+    waiting = false
+    local list, seen = {}, {}
+    local Slots = C_Container and C_Container.GetContainerNumSlots or GetContainerNumSlots
+    local ItemID = C_Container and C_Container.GetContainerItemID or GetContainerItemID
+    for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4 do
+        for slot = 1, Plain(Try(Slots, bag)) or 0 do
+            local id = Plain(Try(ItemID, bag, slot))
+            if id and not seen[id] then
+                seen[id] = true
+                local k = ItemKind(id)
+                if k.cat then
+                    list[#list + 1] = { id = id, cat = k.cat, buff = k.buff, lvl = ItemLevel(id) }
+                end
+            end
+        end
+    end
+    table.sort(list, function(a, b)
+        if a.cat ~= b.cat then return CAT_ORDER[a.cat] < CAT_ORDER[b.cat] end
+        if a.lvl ~= b.lvl then return a.lvl > b.lvl end
+        return a.id > b.id
+    end)
+    return list
+end
+
 ---------------------------------------------------------------------------
 -- Buff guard: is the item's effect already on you?
 --   The buff is found by the item's "Use:" spell (its ID and name; for flasks,
@@ -122,12 +178,6 @@ end
 --   doubt (aura API hidden, item not cached) means "not active": never block wrongly.
 ---------------------------------------------------------------------------
 local GUARD_IN_COMBAT_MIN = 600   -- seconds left for a block to stay on through a pull
-
-local function ItemUseSpell(id)
-    local n, sid = Try(C_Item and C_Item.GetItemSpell, id)
-    if not n then n, sid = Try(GetItemSpell, id) end
-    return Plain(sid), Plain(n)
-end
 
 local function AuraExpiry(sid, name)
     local U = C_UnitAuras
@@ -180,14 +230,14 @@ ns.MakeElement("consumables", bar, function(f) f:SetPoint("BOTTOM", UIParent, "B
 ns.MakeHandle(bar, "consumables")
 ns.AddMoverLook(bar, "Raid consumables")
 
-local buttons = {}       -- all buttons, in list order
+local buttons = {}       -- button pool; the first #items in your bags are in use
 local unlockedLook       -- last unlocked state applied to the buttons
 
 local function ShowTooltip(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     local ok = pcall(GameTooltip.SetItemByID, GameTooltip, self.itemID)
     if not ok or GameTooltip:NumLines() == 0 then
-        GameTooltip:AddLine(self.itemName)
+        GameTooltip:AddLine(Plain(Try(C_Item and C_Item.GetItemNameByID, self.itemID)) or "?")
     end
     local n = ItemCount(self.itemID)
     if self.guarded then
@@ -201,19 +251,14 @@ local function ShowTooltip(self)
     else
         GameTooltip:AddLine("Click to use", 0.4, 1, 0.4)
     end
-    if #self.ids > 1 then
-        GameTooltip:AddLine(self.itemName .. ": uses the best rank in your bags", 0.7, 0.7, 0.7, true)
-    end
     if not Locked() then GameTooltip:AddLine("Unlocked: drag to move, mouse wheel to resize", 0.7, 0.7, 0.7) end
     GameTooltip:Show()
 end
 
-local function MakeButton(item, cat)
+local function MakeButton()
     local b = CreateFrame("Button", nil, bar, "SecureActionButtonTemplate")
     b:SetSize(BTN_SIZE, BTN_SIZE)
     b:Hide()
-    b.ids = item.ids or { item.id }
-    b.itemID, b.itemName, b.slot, b.cat, b.buff = b.ids[1], item.name, item.slot, cat, item.buff
     b.icon = b:CreateTexture(nil, "ARTWORK")
     b.icon:SetAllPoints()
     b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
@@ -242,19 +287,17 @@ local function MakeButton(item, cat)
     ns.MakeHandle(b, "consumables")
     b:SetScript("OnEnter", ShowTooltip)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b:RegisterForClicks(Try(GetCVarBool, "ActionButtonUseKeyDown") and "AnyDown" or "AnyUp")
+    b:EnableMouseWheel(not Locked())
     buttons[#buttons + 1] = b
     return b
-end
-
-for _, cat in ipairs(CATEGORIES) do
-    for _, item in ipairs(cat.items) do MakeButton(item, cat.key) end
 end
 
 -- type attribute only while locked (dragging an unlocked bar must not eat a flask)
 -- and while the item's buff isn't already on you. Out of combat only.
 local function ApplyArm(b)
     if InCombatLockdown() then return end
-    if Locked() and not b.guarded then
+    if b.itemID and Locked() and not b.guarded then
         b:SetAttribute("type", "item")
         b:SetAttribute("item", "item:" .. b.itemID)
         b:SetAttribute("target-slot", b.slot)
@@ -314,7 +357,7 @@ local pending = false
 local function RefreshGuards(combatStart)
     if InCombatLockdown() then return end
     local on = DB() and DB().guard
-    for _, b in ipairs(buttons) do
+    for _, b in ipairs(buttons) do if b.itemID then
         -- at the pull, auras may already be hidden: use what was last read
         if not combatStart then b.buffExp = on and BuffExpiry(b) or nil end
         local g = on and b.buffExp ~= nil and b.buffExp > GetTime()
@@ -323,16 +366,19 @@ local function RefreshGuards(combatStart)
             b.guarded = g
             ApplyArm(b)
         end
-    end
+    end end
     PaintAll()
 end
 
--- Best rank of the button's item that is in the bags (else the top rank, greyed).
-local function PickRank(b)
-    for _, id in ipairs(b.ids) do
-        if ItemCount(id) > 0 then return id end
+-- Point a pooled button at an item (nil = unused). Out of combat only.
+local function AssignButton(b, item)
+    local id = item and item.id
+    b.cat, b.buff = item and item.cat, item and item.buff
+    b.slot = b.cat == "weapon" and 16 or nil
+    if b.itemID ~= id then
+        b.itemID, b.buffExp, b.guarded = id, nil, false
+        ApplyArm(b)
     end
-    return b.ids[1]
 end
 
 local function Layout()
@@ -342,13 +388,6 @@ local function Layout()
     pending = false
 
     local locked = Locked()
-    for _, b in ipairs(buttons) do
-        local id = PickRank(b)
-        if id ~= b.itemID then
-            b.itemID = id
-            ApplyArm(b)
-        end
-    end
     if unlockedLook ~= not locked then
         unlockedLook = not locked
         for _, b in ipairs(buttons) do
@@ -364,13 +403,19 @@ local function Layout()
         return
     end
 
+    local items = {}
+    for _, item in ipairs(ScanBags()) do
+        if c.cats[item.cat] ~= false then items[#items + 1] = item end
+    end
+    for i = 1, math.max(#items, #buttons) do
+        AssignButton(buttons[i] or MakeButton(), items[i])
+    end
+
     local perRow = math.max(1, c.perRow or 10)
     local x, y, maxW, rowsInCat = 0, 0, BTN_SIZE, 0
     local currentCat, any = nil, false
     for _, b in ipairs(buttons) do
-        local show = c.cats[b.cat] ~= false
-        if show and c.hideMissing and locked and ItemCount(b.itemID) == 0 then show = false end
-        if show then
+        if b.itemID then
             -- packed: one continuous grid; otherwise each category starts a new row
             if x >= perRow or (currentCat ~= b.cat and not c.pack) then
                 if any then y = y + 1 end            -- next row
@@ -418,6 +463,14 @@ ns.Consumables = API
 ---------------------------------------------------------------------------
 local ev = CreateFrame("Frame")
 
+-- Item data or "Use:" text arrived: sort the bags again if something was waiting for it.
+local resortQueued = false
+local function QueueResort()
+    if not waiting or resortQueued then return end
+    resortQueued = true
+    C_Timer.After(0.5, function() resortQueued = false; Layout() end)
+end
+
 ev:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_LOGIN" then
         local _, class = UnitClass("player")
@@ -425,7 +478,8 @@ ev:SetScript("OnEvent", function(_, event)
         RegisterClicks()
         for _, e in ipairs({ "GROUP_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED",
             "BAG_UPDATE_DELAYED", "BAG_UPDATE", "BAG_UPDATE_COOLDOWN", "SPELL_UPDATE_COOLDOWN",
-            "GET_ITEM_INFO_RECEIVED", "CVAR_UPDATE", "PLAYER_REGEN_DISABLED" }) do
+            "GET_ITEM_INFO_RECEIVED", "ITEM_DATA_LOAD_RESULT", "SPELL_DATA_LOAD_RESULT",
+            "SPELL_TEXT_UPDATE", "CVAR_UPDATE", "PLAYER_REGEN_DISABLED" }) do
             pcall(ev.RegisterEvent, ev, e)
         end
         pcall(ev.RegisterUnitEvent, ev, "UNIT_AURA", "player")
@@ -452,13 +506,18 @@ ev:SetScript("OnEvent", function(_, event)
         if not InCombatLockdown() then RegisterClicks() end
         return
     end
+    if event == "ITEM_DATA_LOAD_RESULT" or event == "SPELL_DATA_LOAD_RESULT" or event == "SPELL_TEXT_UPDATE" then
+        QueueResort()
+        return
+    end
     if event == "BAG_UPDATE_COOLDOWN" or event == "SPELL_UPDATE_COOLDOWN" or event == "GET_ITEM_INFO_RECEIVED" then
         PaintAll()
+        if event == "GET_ITEM_INFO_RECEIVED" then QueueResort() end
         return
     end
     if event == "BAG_UPDATE_DELAYED" then
-        -- the rank each button uses (and, with "hide missing", which buttons show) can
-        -- change; that needs a layout, which waits for the end of combat
+        -- which items are on the bar can change; that needs a layout, which waits for the
+        -- end of combat (an item used up in combat stays, greyed out, until then)
         if InCombatLockdown() then PaintAll(); pending = true else Layout() end
         return
     end
@@ -488,8 +547,8 @@ function ns.CreateConsumableOptions(parentCategory)
     note:SetPoint("TOPLEFT", 16, -38)
     note:SetWidth(620)
     note:SetJustifyH("LEFT")
-    note:SetText("A bar of the Icy Veins Marksmanship raid consumables. Click a button to use the item; "
-        .. "greyed-out ones aren't in your bags. Move or resize it with the Unlock option on the main page "
+    note:SetText("A bar of the consumables in your bags, sorted by type: anything new you pick up is added "
+        .. "by itself. Click a button to use the item. Move or resize it with the Unlock option on the main page "
         .. "(or /hh unlock). The bar can only appear, hide or rearrange out of combat.")
 
     local function Check(label, x, y, get, set, tooltip)
@@ -542,11 +601,9 @@ function ns.CreateConsumableOptions(parentCategory)
     Check("Show the consumables bar", L, y, function() return c().enabled end, function(v) API.SetEnabled(v) end); y = y - 26
     Check("Only in a raid group", L, y, function() return c().onlyRaid end, function(v) API.Set("onlyRaid", v) end,
         "Untick to show the bar everywhere (solo and in 5-man groups too)."); y = y - 26
-    Check("Hide items I don't have (instead of greying them out)", L, y,
-        function() return c().hideMissing end, function(v) API.Set("hideMissing", v) end); y = y - 26
     Check("Pack buttons into one grid", L, y, function() return c().pack end, function(v) API.Set("pack", v) end,
         "Fill rows left to right with no gaps, instead of starting a new row for each kind of "
-        .. "consumable. Best with \"Hide items I don't have\"; wrap width is Buttons per row."); y = y - 26
+        .. "consumable. Wrap width is Buttons per row."); y = y - 26
     Check("Block items whose buff is already on you", L, y, function() return c().guard end,
         function(v) API.Set("guard", v) end,
         "Stops double-using flasks, elixirs, juju, scrolls, protection potions and food (Well Fed). "
@@ -568,10 +625,8 @@ function ns.CreateConsumableOptions(parentCategory)
     hy = hy - 22
     for _, cat in ipairs(CATEGORIES) do
         local key = cat.key
-        local names = {}
-        for _, it in ipairs(cat.items) do names[#names + 1] = it.name end
         Check(cat.label, R, hy, function() return c().cats[key] ~= false end,
-            function(v) API.SetCategory(key, v) end, table.concat(names, "\n"))
+            function(v) API.SetCategory(key, v) end, cat.tip)
         hy = hy - 26
     end
 
