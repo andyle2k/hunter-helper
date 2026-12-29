@@ -9,12 +9,17 @@
 --   King fight sub-timer: from "At King" (or the first engage) to the kill
 -- King events come from ENCOUNTER_START / ENCOUNTER_END for King Gordok (368):
 -- success 1 = dead, 0 = reset/despawn. No combat log (forbidden for addons on Forever).
--- Pulling the King with no run started starts one (marked "auto").
+-- Solo in Dire Maul: a run starts by itself when you zone in (marked "auto"), unless the last
+-- run was a kill in this same instance (going back in to loot). Pulling the King with no run
+-- going starts one too, also in a group.
+-- A run ends by itself when the King dies, when Dire Maul is reset, and when you really die:
+-- a ghost, outside the instance. PLAYER_DEAD isn't used: Feign Death can fire it.
 --
 -- New instance: creature GUIDs carry the instance copy's id (Creature-0-srv-429-<copy>-...).
 -- When a readable GUID in Dire Maul shows a different copy than last time, it's a new
 -- instance: an unfinished run is closed as "new instance" and the tribute question resets.
--- The "Dire Maul has been reset." system message does the same on your next zone-in.
+-- The "Dire Maul has been reset." system message ends the run at once and does the rest on
+-- your next zone-in.
 -- (GUIDs read as secret in the King's courtyard, so this works from the trash on the way.)
 --
 -- Cho'Rush type (Priest / Shaman / Mage): picked on the panel (asked when the King is
@@ -61,7 +66,8 @@ end
 -- s.current: the run on the panel (running, or finished and still shown)
 --   { start = time(), startUp = GetTime(), date, char, instance, tribute, auto,
 --     marks = { { key, label, t }, ... }, engages, despawns, deaths,
---     result = nil | "kill" | "ended" | "new instance", total, king }
+--     result = nil | "kill" | "died" | "reset" | "ended" | "new instance", total, king }
+--   instance = nil until a GUID was read on this visit
 -- s.runs: finished runs, oldest first.  s.instance: the last instance copy seen.
 local function Current()
     local s = Store()
@@ -136,26 +142,43 @@ local function Mark(key, label)
     return m
 end
 
-local function StartRun(auto)
+-- this visit to Dire Maul: when you zoned in, whether a run was started / finished in it
+-- already (no second automatic start), and whether its instance copy was read
+local visit = { start = nil, up = nil, done = false }
+local seenThisVisit = false
+
+-- auto = nil (by hand) | "King pulled" | "solo"; from = { start, up }: count from then
+local function StartRun(auto, from)
     local s = Store()
     if not s then return end
     if Running() then return end
     local name, realm = UnitFullName("player")
     s.current = {
-        start = time(), startUp = GetTime(), date = date("%Y-%m-%d %H:%M"),
+        start = from and from.start or time(), startUp = from and from.up or GetTime(),
+        date = date("%Y-%m-%d %H:%M"),
         char = (name or "?") .. ((realm and realm ~= "") and ("-" .. realm) or ""),
-        instance = s.instance, auto = auto or nil,
+        instance = seenThisVisit and s.instance or nil, auto = auto and true or nil,
         marks = {}, engages = 0, despawns = 0, deaths = 0,
     }
-    Mark("start", auto and "Started (King pulled)" or "Started")
+    visit.done = true
+    s.current.marks[1] = { key = "start", label = auto and ("Started (" .. auto .. ")") or "Started", t = 0 }
     CombatLogOn()
-    Print(auto and "Dire Maul run started (King pulled with no run going)." or "Dire Maul run started.")
+    Print("Dire Maul run started" .. (auto and (" (" .. auto .. ").") or "."))
+    if Paint then Paint() end
+end
+
+local function Solo() return not (IsInGroup() or IsInRaid()) end
+-- Solo in Dire Maul with no run going: start one, once per visit.
+local function AutoStart(from)
+    if visit.done or Running() or not Solo() or not InDireMaul() then return end
+    StartRun("solo", from)
 end
 
 local function FinishRun(result)
     local s, r = Store(), Running()
     if not (s and r) then return end
     if result == "kill" and not FindMark(r, "kill") then Mark("kill", "King dead") end
+    visit.done = true
     r.total = Elapsed(r)
     r.result = result
     r.king = KingTime(r)
@@ -190,7 +213,8 @@ local function NewInstance(why)
     s.instance = nil
     s.resetPending = nil
     if ns.Tribute and ns.Tribute.SetTributeRun then ns.Tribute.SetTributeRun(nil) end
-    Print("New Dire Maul instance (" .. why .. "): tribute run? Answer on the run panel, then Start run.")
+    visit.done = false
+    Print("New Dire Maul instance (" .. why .. ").")
     if Paint then Paint() end
 end
 
@@ -207,7 +231,6 @@ local function InstanceFromUnit(unit)
     return nil
 end
 
-local seenThisVisit = false   -- instance copy already read since zoning in
 local function CheckInstance(unit)
     if seenThisVisit or not InDireMaul() then return end
     local copy = InstanceFromUnit(unit)
@@ -215,10 +238,30 @@ local function CheckInstance(unit)
     seenThisVisit = true
     local s = Store()
     if not s then return end
-    if s.instance and s.instance ~= copy then NewInstance("different instance") end
-    s.instance = copy
     local r = Running()
+    if s.instance and s.instance ~= copy then
+        if r and not r.instance then      -- started on this visit: it is this new copy's run
+            ns.Tribute.SetTributeRun(nil)
+        else
+            NewInstance("different instance")
+            AutoStart(visit.start and visit)   -- you were in it since you zoned in
+        end
+    end
+    s.instance = copy
+    r = Running()
     if r and not r.instance then r.instance = copy end
+end
+
+-- Really dead: a ghost, outside. Only right after leaving Dire Maul, so dying elsewhere
+-- with a run still going doesn't count.
+local leftUntil = 0
+local function CheckDeath()
+    local r = Running()
+    if not r or GetTime() > leftUntil or InDireMaul() then return end
+    if Plain(Try(UnitIsGhost, "player")) ~= true then return end
+    r.deaths = r.deaths + 1
+    Mark("death", "You died")
+    FinishRun("died")
 end
 
 ---------------------------------------------------------------------------- King fight log
@@ -404,8 +447,8 @@ local mainBtn = Btn("Start run", 106, function()
     Paint()
 end)
 mainBtn:SetPoint("TOPLEFT", 6, -52)
-Tip(mainBtn, "Start the clock. While running: click twice to end the run by hand "
-    .. "(it ends by itself when the King dies).")
+Tip(mainBtn, "Start the clock (solo, it starts by itself when you zone in). While running: click "
+    .. "twice to end the run by hand. It ends by itself when the King dies, you die or Dire Maul is reset.")
 local logBtn = Btn("Log", 50, function() ns.TributeRuns.ShowLog() end)
 logBtn:SetPoint("LEFT", mainBtn, "RIGHT", 4, 0)
 Tip(logBtn, "Your saved Dire Maul runs (/hh runs).")
@@ -540,7 +583,7 @@ Paint = function()
             out[#out + 1] = ("|cffaaaaaaEngages %d   Despawns %d   Deaths %d|r"):format(r.engages, r.despawns, r.deaths)
         end
     else
-        out[1] = "|cffaaaaaaPress Start run when you go in.|r"
+        out[1] = "|cffaaaaaaStarts by itself when solo; else press Start run.|r"
     end
     lines:SetText(table.concat(out, "\n"))
     panel:SetHeight(130 + math.max(1, #out) * 14)
@@ -776,7 +819,7 @@ end
 ---------------------------------------------------------------------------- events
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ENCOUNTER_START", "ENCOUNTER_END", "BOSS_KILL",
-    "PLAYER_DEAD", "CHAT_MSG_SYSTEM", "NAME_PLATE_UNIT_ADDED", "PLAYER_TARGET_CHANGED",
+    "PLAYER_ALIVE", "CHAT_MSG_SYSTEM", "NAME_PLATE_UNIT_ADDED", "PLAYER_TARGET_CHANGED",
     "UPDATE_MOUSEOVER_UNIT", "GROUP_ROSTER_UPDATE", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED",
     "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_CHANNEL_START" }) do
     pcall(ev.RegisterEvent, ev, e)
@@ -819,8 +862,24 @@ ev:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5)
         local inDM = InDireMaul()
         if inDM and not wasInDM then
             seenThisVisit = false
-            if s.resetPending then NewInstance("instance was reset") end
+            if arg1 or arg2 then          -- login / reload inside: not a fresh visit
+                visit.start, visit.up, visit.done = nil, nil, s.current ~= nil
+                -- the group isn't always known yet at login
+                C_Timer.After(3, function() AutoStart() end)
+            else
+                visit.start, visit.up = time(), GetTime()
+                if s.resetPending then NewInstance("instance was reset") end
+                -- back in after a kill: looting, not a new run (another copy's GUID starts one)
+                visit.done = s.current ~= nil and s.current.result == "kill"
+                AutoStart()
+            end
+        elseif s.inDM and not inDM then   -- s.inDM is saved: also a relog as a ghost
+            leftUntil = GetTime() + 5
+            CheckDeath()
+            C_Timer.After(1, CheckDeath)
+            C_Timer.After(4, CheckDeath)
         end
+        s.inDM = inDM or nil
         -- a /reload or relog during the King fight: still on only if the encounter is
         local r = Running()
         if r and r.inKing and Plain(Try(IsEncounterInProgress)) ~= true then r.inKing = nil end
@@ -834,10 +893,17 @@ ev:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5)
     elseif event == "CHAT_MSG_SYSTEM" then
         local msg = Plain(arg1)
         local what = type(msg) == "string" and msg:match(RESET_PATTERN)
-        if what and what:find("Dire Maul") then s.resetPending = true end
+        if what and what:find("Dire Maul") then
+            s.resetPending = true
+            FinishRun("reset")
+        end
+    elseif event == "PLAYER_ALIVE" then
+        CheckDeath()
+    elseif event == "GROUP_ROSTER_UPDATE" then
+        AutoStart()                       -- left the group inside
     elseif event == "ENCOUNTER_START" then
         if Plain(arg1) ~= KING_ENCOUNTER then return end
-        if not Running() then StartRun(true) end
+        if not Running() then StartRun("King pulled") end
         local r = Running()
         r.engages = r.engages + 1
         r.inKing = true
@@ -879,13 +945,6 @@ ev:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5)
             Note("elitecast")   -- Cho'Rush or a spirit: counted only
         end
         return
-    elseif event == "PLAYER_DEAD" then
-        local r = Running()
-        if r and InDireMaul() then
-            r.deaths = r.deaths + 1
-            Note("death", "You died")
-            Mark("death", "You died")
-        end
     end
     Paint()
 end)
@@ -915,6 +974,7 @@ ns.TributeRuns = {
             if Running() and not FindMark(Running(), "dogs") then Mark("dogs", "Dogs dead") end
         elseif arg == "new" then
             NewInstance("by hand")
+            AutoStart()
         else
             Print("/hh runs - run log    /hh run start | end | king | dogs | new")
         end

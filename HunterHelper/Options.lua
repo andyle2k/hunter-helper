@@ -355,7 +355,8 @@ local function CreateTributeOptions(parentCategory)
     Check("Show the run panel in Dire Maul", RIGHT, y,
         function() return db().tribute.runPanel end,
         function(v) db().tribute.runPanel = v if ns.TributeRuns then ns.TributeRuns.Paint() end end,
-        "Tribute run? Yes/No for this instance, Start run, run timer, At King / Dogs dead "
+        "Solo, the timer starts by itself when you zone in, and stops when the King dies, you die or "
+        .. "Dire Maul is reset. Tribute run? Yes/No for this instance, At King / Dogs dead "
         .. "checkpoints; King engaged / despawned / dead are logged by themselves. "
         .. "/hh run start|end|king|dogs work from macros."); y = y - 26
     Slider("Run panel size", RIGHT, y, 0.5, 2.5, 0.05, function() return db().scale.tributeRun or 1 end,
